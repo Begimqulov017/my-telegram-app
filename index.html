@@ -3,64 +3,122 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Mini App</title>
+    <title>Yummy Express</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body {
-            background-color: #1a1a1a;
-            color: white;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-        }
-        .container {
-            text-align: center;
-            background: #2d2d2d;
-            padding: 30px;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        }
-        .balance {
-            font-size: 40px;
-            margin: 20px 0;
-            color: #f3ba2f;
-        }
-        button {
-            background-color: #0088cc;
-            color: white;
-            border: none;
-            padding: 15px 30px;
-            border-radius: 12px;
-            font-size: 18px;
-            cursor: pointer;
-            transition: 0.3s;
-        }
-        button:active {
-            transform: scale(0.95);
-        }
+        body { background-color: #212121; color: white; font-family: sans-serif; margin: 0; padding: 10px; }
+        .container { display: flex; flex-direction: column; align-items: center; }
+        
+        /* Asosiy bo'limlar */
+        .main-menu { display: flex; gap: 15px; margin-top: 20px; }
+        .main-item { background: #333; border-radius: 15px; padding: 15px; text-align: center; cursor: pointer; transition: 0.3s; width: 120px; }
+        .main-item:active { transform: scale(0.95); }
+        .main-item img { width: 80px; height: 80px; object-fit: cover; border-radius: 10px; }
+        .main-item h3 { margin: 10px 0 0 0; font-size: 16px; }
+
+        /* Maxsulotlar menyusi */
+        .product-list { display: none; width: 100%; margin-top: 20px; }
+        .product-item { background: #333; border-radius: 15px; padding: 10px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+        .product-item img { width: 60px; height: 60px; object-fit: cover; border-radius: 10px; }
+        .product-info { flex: 1; margin-left: 15px; }
+        .product-info h4 { margin: 0; font-size: 16px; }
+        .product-info p { margin: 5px 0 0 0; color: #aaa; font-size: 14px; }
+        
+        .counter { display: flex; align-items: center; gap: 10px; }
+        .btn-count { background: #555; border: none; color: white; border-radius: 50%; width: 30px; height: 30px; font-size: 18px; cursor: pointer; }
+        .count-value { font-size: 16px; font-weight: bold; }
+
+        /* Buyurtma berish tugmasi */
+        #btn-order { background-color: #4CAF50; color: white; border: none; padding: 15px 30px; border-radius: 12px; font-size: 18px; cursor: pointer; width: 100%; margin-top: 20px; display: none; }
+        #btn-order:active { transform: scale(0.98); }
+        .back-btn { background: #555; border: none; color: white; padding: 10px 20px; border-radius: 10px; margin-top: 20px; cursor: pointer; display: none;}
     </style>
 </head>
 <body>
     <div class="container">
-        <h2>Mening Balansim</h2>
-        <div class="balance" id="coin-count">0</div>
-        <button onclick="addCoin()">Tanga yig'ish 💰</button>
+        <h2>Kategoriyani tanlang</h2>
+        
+        <div class="main-menu" id="main-menu">
+            <div class="main-item" onclick="showMenu('sushi')">
+                <img src="https://cdn-icons-png.flaticon.com/512/2253/2253818.png" alt="Sushi">
+                <h3>Sushi</h3>
+            </div>
+            <div class="main-item" onclick="showMenu('pizza')">
+                <img src="https://cdn-icons-png.flaticon.com/512/1404/1404945.png" alt="Pizza">
+                <h3>Pizza</h3>
+            </div>
+        </div>
+
+        <button class="back-btn" id="back-btn" onclick="showMainMenu()">Orqaga</button>
+
+        <div class="product-list" id="sushi-menu">
+            <h3>Sushi turlari</h3>
+            <div class="product-item">
+                <img src="https://cdn-icons-png.flaticon.com/512/3183/3183416.png">
+                <div class="product-info"><h4>Filadelfiya</h4><p>25 000 so'm</p></div>
+                <div class="counter"><button class="btn-count" onclick="changeCount('sushi1', -1)">-</button><span class="count-value" id="count-sushi1">0</span><button class="btn-count" onclick="changeCount('sushi1', 1)">+</button></div>
+            </div>
+            <div class="product-item">
+                <img src="https://cdn-icons-png.flaticon.com/512/3183/3183416.png">
+                <div class="product-info"><h4>Kaliforniya</h4><p>22 000 so'm</p></div>
+                <div class="counter"><button class="btn-count" onclick="changeCount('sushi2', -1)">-</button><span class="count-value" id="count-sushi2">0</span><button class="btn-count" onclick="changeCount('sushi2', 1)">+</button></div>
+            </div>
+            </div>
+
+        <div class="product-list" id="pizza-menu">
+            <h3>Pizza turlari</h3>
+            <div class="product-item">
+                <img src="https://cdn-icons-png.flaticon.com/512/1404/1404945.png">
+                <div class="product-info"><h4>Margarita</h4><p>50 000 so'm</p></div>
+                <div class="counter"><button class="btn-count" onclick="changeCount('pizza1', -1)">-</button><span class="count-value" id="count-pizza1">0</span><button class="btn-count" onclick="changeCount('pizza1', 1)">+</button></div>
+            </div>
+            <div class="product-item">
+                <img src="https://cdn-icons-png.flaticon.com/512/1404/1404945.png">
+                <div class="product-info"><h4>Pepperoni</h4><p>65 000 so'm</p></div>
+                <div class="counter"><button class="btn-count" onclick="changeCount('pizza2', -1)">-</button><span class="count-value" id="count-pizza2">0</span><button class="btn-count" onclick="changeCount('pizza2', 1)">+</button></div>
+            </div>
+             </div>
+
+        <button id="btn-order" onclick="sendOrder()">Buyurtma berish 🛍️</button>
     </div>
 
     <script>
         let tg = window.Telegram.WebApp;
-        tg.expand(); // Ilovani to'liq ekranga yoyish
+        tg.expand();
+        let counts = {};
+        let currentMenu = '';
 
-        let coins = 0;
-        function addCoin() {
-            coins += 10;
-            document.getElementById('coin-count').innerText = coins;
-            // Agar xohlasang, bu yerda tebranish (vibration) qo'shish mumkin
-            tg.HapticFeedback.impactOccurred('medium');
+        function showMenu(type) {
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('back-btn').style.display = 'block';
+            document.getElementById(type + '-menu').style.display = 'block';
+            document.getElementById('btn-order').style.display = 'block';
+            currentMenu = type;
+        }
+
+        function showMainMenu() {
+            document.getElementById('main-menu').style.display = 'flex';
+            document.getElementById('back-btn').style.display = 'none';
+            if(currentMenu) document.getElementById(currentMenu + '-menu').style.display = 'none';
+            document.getElementById('btn-order').style.display = 'none';
+            currentMenu = '';
+        }
+
+        function changeCount(id, delta) {
+            if (!counts[id]) counts[id] = 0;
+            counts[id] += delta;
+            if (counts[id] < 0) counts[id] = 0;
+            document.getElementById('count-' + id).innerText = counts[id];
+            tg.HapticFeedback.impactOccurred('light');
+        }
+
+        function sendOrder() {
+            let orderData = {
+                menu: currentMenu,
+                items: counts
+            };
+            // Telegram'ga ma'lumot yuborish va ilovani yopish
+            tg.sendData(JSON.stringify(orderData));
         }
     </script>
 </body>
