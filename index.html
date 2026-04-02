@@ -1,125 +1,120 @@
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Yummy Express</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        body { background-color: #212121; color: white; font-family: sans-serif; margin: 0; padding: 10px; }
-        .container { display: flex; flex-direction: column; align-items: center; }
+import asyncio
+import json
+import os
+from aiogram import Bot, Dispatcher, types, F
+from aiogram.filters import Command
+from aiogram.types import (
+    WebAppInfo, 
+    InlineKeyboardMarkup, 
+    InlineKeyboardButton, 
+    ReplyKeyboardMarkup, 
+    KeyboardButton, 
+    ReplyKeyboardRemove
+)
+from aiohttp import web
+
+# MA'LUMOTLAR - O'zgartirmang!
+API_TOKEN = '8725164864:AAHN1v3wTmn9e5D8Pp40PR0MvvjKW9UsVyI'
+YOUR_URL = 'https://begimqulov017.github.io/my-telegram-app/'
+MANAGER_ID = 5774691559
+
+bot = Bot(token=API_TOKEN)
+dp = Dispatcher()
+user_orders = {}
+
+# --- RENDER UCHUN WEB SERVER ---
+async def handle(request):
+    return web.Response(text="Bot is running!")
+
+async def start_server():
+    app = web.Application()
+    app.router.add_get('/', handle)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.environ.get("PORT", 8080))
+    site = web.TCPSite(runner, '0.0.0.0', port)
+    await site.start()
+# ------------------------------
+
+@dp.message(Command("start"))
+async def cmd_start(message: types.Message):
+    markup = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Menyuni ochish 🍕🍣", web_app=WebAppInfo(url=YOUR_URL))]
+    ])
+    await message.answer(
+        f"Salom {message.from_user.first_name}!\nBuyurtma berish uchun pastdagi tugmani bosing:",
+        reply_markup=markup
+    )
+
+@dp.message(F.web_app_data)
+async def web_app_data_handler(message: types.Message):
+    try:
+        data = json.loads(message.web_app_data.data)
+        order_text = ""
+        for item, count in data['items'].items():
+            if count > 0:
+                order_text += f"• {item}: {count} ta\n"
         
-        /* Asosiy bo'limlar */
-        .main-menu { display: flex; gap: 15px; margin-top: 20px; }
-        .main-item { background: #333; border-radius: 15px; padding: 15px; text-align: center; cursor: pointer; transition: 0.3s; width: 120px; }
-        .main-item:active { transform: scale(0.95); }
-        .main-item img { width: 80px; height: 80px; object-fit: cover; border-radius: 10px; }
-        .main-item h3 { margin: 10px 0 0 0; font-size: 16px; }
+        if not order_text:
+            await message.answer("Savat bo'sh!")
+            return
 
-        /* Maxsulotlar menyusi */
-        .product-list { display: none; width: 100%; margin-top: 20px; }
-        .product-item { background: #333; border-radius: 15px; padding: 10px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
-        .product-item img { width: 60px; height: 60px; object-fit: cover; border-radius: 10px; }
-        .product-info { flex: 1; margin-left: 15px; }
-        .product-info h4 { margin: 0; font-size: 16px; }
-        .product-info p { margin: 5px 0 0 0; color: #aaa; font-size: 14px; }
+        # Ma'lumotlarni vaqtincha saqlash
+        user_orders[message.from_user.id] = {
+            "items": order_text,
+            "name": message.from_user.full_name,
+            "username": f"@{message.from_user.username}" if message.from_user.username else "Mavjud emas"
+        }
+
+        kb = ReplyKeyboardMarkup(keyboard=[
+            [KeyboardButton(text="📞 Telefon raqamni yuborish", request_contact=True)]
+        ], resize_keyboard=True, one_time_keyboard=True)
         
-        .counter { display: flex; align-items: center; gap: 10px; }
-        .btn-count { background: #555; border: none; color: white; border-radius: 50%; width: 30px; height: 30px; font-size: 18px; cursor: pointer; }
-        .count-value { font-size: 16px; font-weight: bold; }
+        await message.answer(f"Sizning tanlovingiz:\n{order_text}\nEndi telefon raqamingizni yuboring:", reply_markup=kb)
+    except Exception as e:
+        print(f"Xato yuz berdi: {e}")
 
-        /* Buyurtma berish tugmasi */
-        #btn-order { background-color: #4CAF50; color: white; border: none; padding: 15px 30px; border-radius: 12px; font-size: 18px; cursor: pointer; width: 100%; margin-top: 20px; display: none; }
-        #btn-order:active { transform: scale(0.98); }
-        .back-btn { background: #555; border: none; color: white; padding: 10px 20px; border-radius: 10px; margin-top: 20px; cursor: pointer; display: none;}
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h2>Kategoriyani tanlang</h2>
+@dp.message(F.contact)
+async def contact_handler(message: types.Message):
+    uid = message.from_user.id
+    if uid in user_orders:
+        user_orders[uid]["phone"] = message.contact.phone_number
         
-        <div class="main-menu" id="main-menu">
-            <div class="main-item" onclick="showMenu('sushi')">
-                <img src="https://cdn-icons-png.flaticon.com/512/2253/2253818.png" alt="Sushi">
-                <h3>Sushi</h3>
-            </div>
-            <div class="main-item" onclick="showMenu('pizza')">
-                <img src="https://cdn-icons-png.flaticon.com/512/1404/1404945.png" alt="Pizza">
-                <h3>Pizza</h3>
-            </div>
-        </div>
+        kb = ReplyKeyboardMarkup(keyboard=[
+            [KeyboardButton(text="📍 Lokatsiyani yuborish", request_location=True)]
+        ], resize_keyboard=True, one_time_keyboard=True)
+        
+        await message.answer("Rahmat! Endi lokatsiyangizni yuboring:", reply_markup=kb)
 
-        <button class="back-btn" id="back-btn" onclick="showMainMenu()">Orqaga</button>
+@dp.message(F.location)
+async def location_handler(message: types.Message):
+    uid = message.from_user.id
+    if uid in user_orders:
+        order = user_orders[uid]
+        
+        # 1. Mijozga tasdiq
+        await message.answer("Rahmat! Buyurtma qabul qilindi. Operator siz bilan bog'lanadi.", reply_markup=ReplyKeyboardRemove())
 
-        <div class="product-list" id="sushi-menu">
-            <h3>Sushi turlari</h3>
-            <div class="product-item">
-                <img src="https://cdn-icons-png.flaticon.com/512/3183/3183416.png">
-                <div class="product-info"><h4>Filadelfiya</h4><p>25 000 so'm</p></div>
-                <div class="counter"><button class="btn-count" onclick="changeCount('sushi1', -1)">-</button><span class="count-value" id="count-sushi1">0</span><button class="btn-count" onclick="changeCount('sushi1', 1)">+</button></div>
-            </div>
-            <div class="product-item">
-                <img src="https://cdn-icons-png.flaticon.com/512/3183/3183416.png">
-                <div class="product-info"><h4>Kaliforniya</h4><p>22 000 so'm</p></div>
-                <div class="counter"><button class="btn-count" onclick="changeCount('sushi2', -1)">-</button><span class="count-value" id="count-sushi2">0</span><button class="btn-count" onclick="changeCount('sushi2', 1)">+</button></div>
-            </div>
-            </div>
+        # 2. MANAGERGA YUBORISH (ASOSIY QISM)
+        manager_msg = (
+            f"🔔 YANGI BUYURTMA!\n\n"
+            f"👤 Mijoz: {order['name']} ({order['username']})\n"
+            f"📞 Tel: {order['phone']}\n\n"
+            f"🛒 Savat:\n{order['items']}"
+        )
+        
+        try:
+            await bot.send_message(MANAGER_ID, manager_msg)
+            await bot.send_location(MANAGER_ID, message.location.latitude, message.location.longitude)
+        except Exception as e:
+            print(f"Managerga yuborishda xato: {e}")
+            # Agar manager ID botni start qilmagan bo'lsa, xato beradi
+        
+        del user_orders[uid]
 
-        <div class="product-list" id="pizza-menu">
-            <h3>Pizza turlari</h3>
-            <div class="product-item">
-                <img src="https://cdn-icons-png.flaticon.com/512/1404/1404945.png">
-                <div class="product-info"><h4>Margarita</h4><p>50 000 so'm</p></div>
-                <div class="counter"><button class="btn-count" onclick="changeCount('pizza1', -1)">-</button><span class="count-value" id="count-pizza1">0</span><button class="btn-count" onclick="changeCount('pizza1', 1)">+</button></div>
-            </div>
-            <div class="product-item">
-                <img src="https://cdn-icons-png.flaticon.com/512/1404/1404945.png">
-                <div class="product-info"><h4>Pepperoni</h4><p>65 000 so'm</p></div>
-                <div class="counter"><button class="btn-count" onclick="changeCount('pizza2', -1)">-</button><span class="count-value" id="count-pizza2">0</span><button class="btn-count" onclick="changeCount('pizza2', 1)">+</button></div>
-            </div>
-             </div>
+async def main():
+    asyncio.create_task(start_server())
+    await dp.start_polling(bot)
 
-        <button id="btn-order" onclick="sendOrder()">Buyurtma berish 🛍️</button>
-    </div>
-
-    <script>
-        let tg = window.Telegram.WebApp;
-        tg.expand();
-        let counts = {};
-        let currentMenu = '';
-
-        function showMenu(type) {
-            document.getElementById('main-menu').style.display = 'none';
-            document.getElementById('back-btn').style.display = 'block';
-            document.getElementById(type + '-menu').style.display = 'block';
-            document.getElementById('btn-order').style.display = 'block';
-            currentMenu = type;
-        }
-
-        function showMainMenu() {
-            document.getElementById('main-menu').style.display = 'flex';
-            document.getElementById('back-btn').style.display = 'none';
-            if(currentMenu) document.getElementById(currentMenu + '-menu').style.display = 'none';
-            document.getElementById('btn-order').style.display = 'none';
-            currentMenu = '';
-        }
-
-        function changeCount(id, delta) {
-            if (!counts[id]) counts[id] = 0;
-            counts[id] += delta;
-            if (counts[id] < 0) counts[id] = 0;
-            document.getElementById('count-' + id).innerText = counts[id];
-            tg.HapticFeedback.impactOccurred('light');
-        }
-
-        function sendOrder() {
-            let orderData = {
-                menu: currentMenu,
-                items: counts
-            };
-            // Telegram'ga ma'lumot yuborish va ilovani yopish
-            tg.sendData(JSON.stringify(orderData));
-        }
-    </script>
-</body>
-</html>
+if __name__ == '__main__':
+    asyncio.run(main())
